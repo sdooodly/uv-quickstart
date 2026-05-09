@@ -2,9 +2,10 @@
   "name": "uv-quickstart",
   "displayName": "uv Quickstart",
   "description": "One-click Python project scaffolding powered by uv.",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "publisher": "sdooodly",
   "icon": "icon.png",
+  "license": "MIT",
   "engines": {
     "vscode": "^1.85.0"
   },
@@ -21,7 +22,8 @@
   },
   "files": [
     "out/",
-    "icon.png"
+    "icon.png",
+    "LICENSE"
   ],
   "contributes": {
     "commands": [
