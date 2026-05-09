@@ -97,7 +97,7 @@ export function activate(context: vscode.ExtensionContext) {
 
       try {
         await runUvCommands(projectDir, selectedPython);
-        await createBoilerplateFiles(projectUri, projectDir);
+        await createVscodeSettings(projectUri, projectDir);
 
         statusMessage.dispose();
         vscode.window.setStatusBarMessage('uv project created successfully!', 5000);
@@ -163,62 +163,56 @@ async function getAvailablePythonVersions(): Promise<string[]> {
 }
 
 async function runUvCommands(projectDir: string, pythonVersion?: string): Promise<void> {
+  // Initialize project with the selected Python version so pyproject.toml
+  // and .python-version are set correctly from the start
   const initCmd = pythonVersion
     ? `uv init --python ${pythonVersion}`
     : 'uv init';
   await execAsync(initCmd, projectDir);
 
+  // Create venv with the same version
   const venvCmd = pythonVersion
     ? `uv venv --python ${pythonVersion}`
     : 'uv venv';
   await execAsync(venvCmd, projectDir);
 }
 
-async function createBoilerplateFiles(projectUri: vscode.Uri, projectDir: string): Promise<void> {
+/**
+ * Creates .vscode/settings.json and .vscode/extensions.json
+ * to ensure VS Code picks up the correct venv interpreter.
+ *
+ * We do NOT overwrite files that uv init already creates
+ * (.gitignore, main.py, pyproject.toml, .python-version, README.md).
+ */
+async function createVscodeSettings(projectUri: vscode.Uri, projectDir: string): Promise<void> {
   const encoder = new TextEncoder();
-
-  // src/main.py
-  const srcUri = vscode.Uri.joinPath(projectUri, 'src');
-  await vscode.workspace.fs.createDirectory(srcUri);
-
-  const mainPyContent = [
-    'def main():',
-    '    print("Hello, wne world! :3")',
-    '',
-    '',
-    'if __name__ == "__main__":',
-    '    main()',
-    '',
-  ].join('\n');
-  await vscode.workspace.fs.writeFile(
-    vscode.Uri.joinPath(srcUri, 'main.py'),
-    encoder.encode(mainPyContent)
-  );
-
-  // .gitignore — don't include .python-version since uv needs it
-  const gitignoreContent = ['.venv/', '__pycache__/', ''].join('\n');
-  await vscode.workspace.fs.writeFile(
-    vscode.Uri.joinPath(projectUri, '.gitignore'),
-    encoder.encode(gitignoreContent)
-  );
-
-  // .vscode/settings.json — use absolute path to the venv python
   const vscodeDir = vscode.Uri.joinPath(projectUri, '.vscode');
   await vscode.workspace.fs.createDirectory(vscodeDir);
 
+  // Resolve the absolute path to the venv python binary
   const isWindows = process.platform === 'win32';
   const absoluteInterpreterPath = isWindows
     ? path.join(projectDir, '.venv', 'Scripts', 'python.exe')
     : path.join(projectDir, '.venv', 'bin', 'python');
 
+  // settings.json — point VS Code at the venv interpreter
   const settings = {
     'python.defaultInterpreterPath': absoluteInterpreterPath,
     'python.terminal.activateEnvironment': true,
+    'python.analysis.autoSearchPaths': true,
   };
-  const settingsContent = JSON.stringify(settings, null, 2) + '\n';
   await vscode.workspace.fs.writeFile(
     vscode.Uri.joinPath(vscodeDir, 'settings.json'),
-    encoder.encode(settingsContent)
+    encoder.encode(JSON.stringify(settings, null, 2) + '\n')
+  );
+
+  // extensions.json — recommend the Python extension
+  const extensions = {
+    recommendations: ['ms-python.python'],
+  };
+  await vscode.workspace.fs.writeFile(
+    vscode.Uri.joinPath(vscodeDir, 'extensions.json'),
+    encoder.encode(JSON.stringify(extensions, null, 2) + '\n')
   );
 }
 

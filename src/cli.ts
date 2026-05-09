@@ -59,45 +59,37 @@ function getAvailablePythonVersions(): string[] {
     .filter((v) => v.length > 0);
 }
 
-function createBoilerplateFiles(projectDir: string): void {
-  // src/main.py
-  const srcDir = path.join(projectDir, 'src');
-  fs.mkdirSync(srcDir, { recursive: true });
-  fs.writeFileSync(
-    path.join(srcDir, 'main.py'),
-    [
-      'def main():',
-      '    print("Hello, wne world! :3")',
-      '',
-      '',
-      'if __name__ == "__main__":',
-      '    main()',
-      '',
-    ].join('\n')
-  );
-
-  // .gitignore
-  fs.writeFileSync(
-    path.join(projectDir, '.gitignore'),
-    ['.venv/', '__pycache__/', ''].join('\n')
-  );
-
-  // .vscode/settings.json
+/**
+ * Creates .vscode/settings.json and .vscode/extensions.json.
+ * Does NOT overwrite files that uv init already creates.
+ */
+function createVscodeSettings(projectDir: string): void {
   const vscodeDir = path.join(projectDir, '.vscode');
   fs.mkdirSync(vscodeDir, { recursive: true });
 
   const isWindows = process.platform === 'win32';
-  const interpreterPath = isWindows
+  const absoluteInterpreterPath = isWindows
     ? path.join(projectDir, '.venv', 'Scripts', 'python.exe')
     : path.join(projectDir, '.venv', 'bin', 'python');
 
+  // settings.json
   const settings = {
-    'python.defaultInterpreterPath': interpreterPath,
+    'python.defaultInterpreterPath': absoluteInterpreterPath,
     'python.terminal.activateEnvironment': true,
+    'python.analysis.autoSearchPaths': true,
   };
   fs.writeFileSync(
     path.join(vscodeDir, 'settings.json'),
     JSON.stringify(settings, null, 2) + '\n'
+  );
+
+  // extensions.json
+  const extensions = {
+    recommendations: ['ms-python.python'],
+  };
+  fs.writeFileSync(
+    path.join(vscodeDir, 'extensions.json'),
+    JSON.stringify(extensions, null, 2) + '\n'
   );
 }
 
@@ -154,29 +146,37 @@ async function main(): Promise<void> {
   fs.mkdirSync(projectDir, { recursive: true });
   console.log(`\nCreating project in ${projectDir}...`);
 
-  // Initialize with uv
+  // Initialize with uv (pass --python so pyproject.toml and .python-version are correct)
   const initCmd = selectedPython
     ? `uv init --python ${selectedPython}`
     : 'uv init';
   execInDir(initCmd, projectDir);
 
+  // Create venv with the same version
   const venvCmd = selectedPython
     ? `uv venv --python ${selectedPython}`
     : 'uv venv';
   execInDir(venvCmd, projectDir);
 
-  // Write boilerplate files
-  createBoilerplateFiles(projectDir);
+  // Add VS Code settings (don't overwrite uv-generated files)
+  createVscodeSettings(projectDir);
 
-  // Done
+  // Show results
   const activateCmd = process.platform === 'win32'
     ? '.venv\\Scripts\\activate'
     : 'source .venv/bin/activate';
 
+  // Read .python-version to confirm
+  const pvFile = path.join(projectDir, '.python-version');
+  const pythonVer = fs.existsSync(pvFile)
+    ? fs.readFileSync(pvFile, 'utf-8').trim()
+    : 'default';
+
   console.log('\n✓ Project created successfully!');
+  console.log(`  Python version: ${pythonVer}`);
   console.log(`\n  cd ${projectDir}`);
   console.log(`  ${activateCmd}`);
-  console.log('  python src/main.py\n');
+  console.log('  python main.py\n');
 }
 
 main().catch((err) => {

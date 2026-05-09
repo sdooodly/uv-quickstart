@@ -75,5 +75,3 @@ my-python-project/
 ## Requirements
 
 - **Node.js** 18+ (for the CLI)
-- **uv** — if not found, both the extension and CLI will offer to install it automatically
-
