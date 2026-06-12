@@ -36,14 +36,13 @@
         "title": "uv: Create New Python Project"
       }
     ]
-  ],
+  },
   "scripts": {
     "vscode:prepublish": "npm run compile",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./"
   },
   "devDependencies": {
-    "../../../../../../": "",
     "@types/vscode": "^1.85.0",
     "@types/node": "^20.11.0",
     "typescript": "^5.3.3"
